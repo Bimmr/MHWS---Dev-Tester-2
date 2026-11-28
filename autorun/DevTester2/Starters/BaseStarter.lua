@@ -72,7 +72,9 @@ function BaseStarter.render_debug_info(node)
 end
 
 function BaseStarter.render_node_hover_tooltip(node, tooltip_text)
-    if imnodes.is_node_hovered(node.id) then
+    -- imnodes.is_node_hovered() takes no ID (returns bool, id) and is only valid after
+    -- end_node_editor, so use the hovered ID recorded there
+    if State.hovered_node_id == node.id then
         imgui.set_tooltip(tooltip_text)
     end
 end
