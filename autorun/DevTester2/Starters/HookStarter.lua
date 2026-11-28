@@ -1122,7 +1122,13 @@ function HookStarter.initialize_hook(node)
         node.return_type_name = return_type:get_name()
         node.return_type_full_name = return_type:get_full_name()
     end
-    
+
+    -- Determine static-ness from the method itself. Guessing from a failed
+    -- to_managed_object(args[2]) was sticky (never reset) and wrong for static methods
+    -- whose first argument happens to be a managed object.
+    local static_known, method_is_static = pcall(function() return method:is_static() end)
+    node.is_static = static_known and method_is_static == true
+
     local success, result
     -- Set up both pre and post hooks
     success, result = pcall(function()
@@ -1135,12 +1141,16 @@ function HookStarter.initialize_hook(node)
             end
 
             local managed = nil
-            local success_managed, managed = pcall(function()
-                return sdk.to_managed_object(args[2])
-            end)
-            if not success_managed then
-                node.is_static = true
-                managed = nil
+            if not node.is_static then
+                local success_managed, obj = pcall(function()
+                    return sdk.to_managed_object(args[2])
+                end)
+                if success_managed then
+                    managed = obj
+                elseif not static_known then
+                    -- Fallback only if method:is_static() wasn't available
+                    node.is_static = true
+                end
             end
 
             -- Exact type matching - filter out derived types if enabled
