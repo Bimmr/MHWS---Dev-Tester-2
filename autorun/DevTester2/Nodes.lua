@@ -832,19 +832,22 @@ function Nodes.get_cached_type_info(type_def, is_static_context)
     
     local type_name = type_def:get_full_name() .. (is_static_context and "_static" or "_instance")
     
-    if not State.type_cache[type_name] then
-        State.type_cache[type_name] = {
+    local entry = State.type_cache[type_name]
+    if not entry then
+        entry = {
             methods = Nodes.build_method_list(type_def, is_static_context),
             fields = Nodes.build_field_list(type_def, is_static_context),
             last_accessed = os.time()
         }
-        
-        Nodes.cleanup_cache(State.type_cache, Constants.TYPE_CACHE_SIZE_LIMIT)
+
+        -- Clean up before inserting so the new entry can't be evicted
+        Nodes.cleanup_cache(State.type_cache, Constants.TYPE_CACHE_SIZE_LIMIT - 1)
+        State.type_cache[type_name] = entry
     else
-        State.type_cache[type_name].last_accessed = os.time()
+        entry.last_accessed = os.time()
     end
-    
-    return State.type_cache[type_name]
+
+    return entry
 end
 
 function Nodes.build_method_list(type_def, is_static_context)
@@ -1041,20 +1044,22 @@ end
 
 function Nodes.get_methods_for_combo(type_def, is_static_context)
     local cache_key = type_def:get_full_name() .. (is_static_context and "_static" or "_instance")
-    
-    if not State.combo_cache[cache_key] then
+
+    local combo_items = State.combo_cache[cache_key]
+    if not combo_items then
         local type_info = Nodes.get_cached_type_info(type_def, is_static_context)
-        local combo_items = {""}  -- Start with empty item
-        
+        combo_items = {""}  -- Start with empty item
+
         for _, item in ipairs(type_info.methods) do
             table.insert(combo_items, item.display)
         end
-        
+
+        -- Clean up before inserting so the new entry can't be evicted
+        Nodes.cleanup_cache(State.combo_cache, Constants.COMBO_CACHE_SIZE_LIMIT - 1)
         State.combo_cache[cache_key] = combo_items
-        Nodes.cleanup_cache(State.combo_cache, Constants.COMBO_CACHE_SIZE_LIMIT)
     end
-    
-    return State.combo_cache[cache_key]
+
+    return combo_items
 end
 
 function Nodes.get_method_by_group_and_index(type_def, group_index, method_index, is_static_context)
@@ -1105,20 +1110,22 @@ end
 
 function Nodes.get_fields_for_combo(type_def, is_static_context)
     local cache_key = type_def:get_full_name() .. (is_static_context and "_static" or "_instance") .. "_fields"
-    
-    if not State.combo_cache[cache_key] then
+
+    local combo_items = State.combo_cache[cache_key]
+    if not combo_items then
         local type_info = Nodes.get_cached_type_info(type_def, is_static_context)
-        local combo_items = {""}  -- Start with empty item
-        
+        combo_items = {""}  -- Start with empty item
+
         for _, item in ipairs(type_info.fields) do
             table.insert(combo_items, item.display)
         end
-        
+
+        -- Clean up before inserting so the new entry can't be evicted
+        Nodes.cleanup_cache(State.combo_cache, Constants.COMBO_CACHE_SIZE_LIMIT - 1)
         State.combo_cache[cache_key] = combo_items
-        Nodes.cleanup_cache(State.combo_cache, Constants.COMBO_CACHE_SIZE_LIMIT)
     end
-    
-    return State.combo_cache[cache_key]
+
+    return combo_items
 end
 
 function Nodes.get_field_by_group_and_index(type_def, group_index, field_index, is_static_context)
