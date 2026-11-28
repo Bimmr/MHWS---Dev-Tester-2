@@ -622,7 +622,8 @@ function render_node_editor()
     end
     
     -- Pop styles
-    imnodes.pop_color_style(2)
+    imnodes.pop_color_style()
+    imnodes.pop_color_style()
     imgui.pop_style_color(2)
 end
 

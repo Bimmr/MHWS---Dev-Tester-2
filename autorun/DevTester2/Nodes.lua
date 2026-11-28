@@ -107,7 +107,10 @@ function Nodes.set_node_titlebar_color(color)
 end
 
 function Nodes.reset_node_titlebar_color()
-    imnodes.pop_color_style() -- Normal, Hovered, Selected
+    -- Pop all three pushed in set_node_titlebar_color (Normal, Hovered, Selected)
+    imnodes.pop_color_style()
+    imnodes.pop_color_style()
+    imnodes.pop_color_style()
 end
 
 function Nodes.get_node_titlebar_color(category, type)
