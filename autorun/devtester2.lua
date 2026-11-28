@@ -64,15 +64,6 @@ local function tracked_input_text(...)
     return table.unpack(results, 1, results.n)
 end
 
--- Initialize the mod
-local function initialize()
-    if initialized then
-        return -- Already initialized
-    end
-    
-    initialized = true
-end
-
 -- Main draw function
 re.on_draw_ui(function()
 
@@ -101,12 +92,7 @@ re.on_draw_ui(function()
     if not State.window_open then
         return
     end
-    
-    -- Initialize on first open
-    if not initialized then
-        initialize()
-    end
-    
+
     imgui.push_id("DevTester2")
 
     -- Track text field activity for this frame (restored below)
@@ -158,13 +144,7 @@ end)
 re.on_script_reset(function()
     -- Autosave state (clean shutdown - hooks may auto-reinitialize on next load)
     Config.save_autosave(true)
-
-    -- Remove all hooks
-    for _, node in ipairs(State.all_nodes) do
-        if node.category == Constants.NODE_CATEGORY_STARTER and node.type == 2 and node.hook_id then -- Hook type
-            -- sdk.hook_remove(node.hook_id)
-        end
-    end
+    -- Note: REFramework has no Lua API to remove a hook, so there's nothing to unhook here.
 end)
 
 -- Shared functions for node creation menu items
