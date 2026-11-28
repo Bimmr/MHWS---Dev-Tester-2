@@ -1189,13 +1189,19 @@ function Nodes.ensure_node_pin_ids(node)
         node.pins.outputs = {}
     end
     
+    -- Control nodes create their own named pins (e.g. Condition / True Value / False Value)
+    -- in their render functions, so don't add the generic Parent/Output pins for them
+    if node.category == Constants.NODE_CATEGORY_CONTROL then
+        return
+    end
+
     -- Ensure at least one input pin exists (for parent connection)
     if #node.pins.inputs == 0 then
         Nodes.add_input_pin(node, "Parent", nil)
     end
-    
-    -- Ensure output pin exists for nodes that should have one
-    if #node.pins.outputs == 0 and node.category ~= Constants.CATEGORY_CONTROL then
+
+    -- Ensure output pin exists
+    if #node.pins.outputs == 0 then
         Nodes.add_output_pin(node, "Output", nil)
     end
     
