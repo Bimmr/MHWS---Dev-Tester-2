@@ -130,7 +130,8 @@ function Config.save_configuration(name, description)
         nodes = Config.serialize_all_nodes(),
         links = Config.serialize_all_links(),
         node_id_counter = State.node_id_counter,
-        link_id_counter = State.link_id_counter
+        link_id_counter = State.link_id_counter,
+        pin_id_counter = State.pin_id_counter
     }
     
     -- Save variables as simple key-value pairs since all are persistent
@@ -352,6 +353,37 @@ function Config.scan_available_configs()
     return configs
 end
 
+-- Set the node/link/pin ID counters from a loaded config. Each counter is the saved value or
+-- one past the highest ID actually present, whichever is larger, so newly created items can
+-- never reuse an ID from the file (older saves may lack counters or have stale ones).
+function Config.restore_id_counters(config)
+    local max_node_id, max_link_id, max_pin_id = 0, 0, 0
+
+    for _, node_data in ipairs(config.nodes or {}) do
+        if type(node_data.id) == "number" and node_data.id > max_node_id then
+            max_node_id = node_data.id
+        end
+        if node_data.pins then
+            for _, side in ipairs({ node_data.pins.inputs or {}, node_data.pins.outputs or {} }) do
+                for _, pin in ipairs(side) do
+                    if type(pin.id) == "number" and pin.id > max_pin_id then
+                        max_pin_id = pin.id
+                    end
+                end
+            end
+        end
+    end
+    for _, link_data in ipairs(config.links or {}) do
+        if type(link_data.id) == "number" and link_data.id > max_link_id then
+            max_link_id = link_data.id
+        end
+    end
+
+    State.node_id_counter = math.max(config.node_id_counter or 1, max_node_id + 1)
+    State.link_id_counter = math.max(config.link_id_counter or 1, max_link_id + 1)
+    State.pin_id_counter = math.max(config.pin_id_counter or 1, max_pin_id + 1)
+end
+
 function Config.load_configuration(config_path)
     -- Load using REFramework's json.load_file
     local config = json.load_file(config_path)
@@ -369,50 +401,8 @@ function Config.load_configuration(config_path)
     Nodes.clear_all_nodes()
     
     -- Restore ID counters from config BEFORE creating nodes
-    State.node_id_counter = config.node_id_counter or 1
-    State.link_id_counter = config.link_id_counter or 1
-    State.pin_id_counter = config.pin_id_counter or 1
+    Config.restore_id_counters(config)
 
-    -- Calculate the correct next pin ID value based on the highest pin ID used in the config
-    local max_pin_id = 0
-    for _, node_data in ipairs(config.nodes or {}) do
-        if node_data.pins then
-            if node_data.pins.inputs then
-                for _, pin in ipairs(node_data.pins.inputs) do
-                    if pin.id > max_pin_id then max_pin_id = pin.id end
-                end
-            end
-            if node_data.pins.outputs then
-                for _, pin in ipairs(node_data.pins.outputs) do
-                    if pin.id > max_pin_id then max_pin_id = pin.id end
-                end
-            end
-        end
-    end
-    if max_pin_id > 0 then
-        State.pin_id_counter = max_pin_id + 1
-    end
-    for _, node_data in ipairs(config.nodes or {}) do
-        -- Check pins for max pin ID
-        if node_data.pins then
-            if node_data.pins.inputs then
-                for _, pin in ipairs(node_data.pins.inputs) do
-                    if pin.id > max_pin_id then
-                        max_pin_id = pin.id
-                    end
-                end
-            end
-            if node_data.pins.outputs then
-                for _, pin in ipairs(node_data.pins.outputs) do
-                    if pin.id > max_pin_id then
-                        max_pin_id = pin.id
-                    end
-                end
-            end
-        end
-    end
-    State.pin_id_counter = max_pin_id + 1
-    
     -- Deserialize nodes
     local node_map = {} -- Map old IDs to new node instances
     for _, node_data in ipairs(config.nodes or {}) do
@@ -476,29 +466,7 @@ function Config.load_autosave()
     Nodes.clear_all_nodes()
     
     -- Restore ID counters
-    State.node_id_counter = config.node_id_counter or 1
-    State.link_id_counter = config.link_id_counter or 1
-    State.pin_id_counter = config.pin_id_counter or 1
-
-    -- Calculate max pin ID if not saved (legacy support)
-    if not config.pin_id_counter then
-        local max_pin_id = 0
-        for _, node_data in ipairs(config.nodes or {}) do
-            if node_data.pins then
-                if node_data.pins.inputs then
-                    for _, pin in ipairs(node_data.pins.inputs) do
-                        if pin.id > max_pin_id then max_pin_id = pin.id end
-                    end
-                end
-                if node_data.pins.outputs then
-                    for _, pin in ipairs(node_data.pins.outputs) do
-                        if pin.id > max_pin_id then max_pin_id = pin.id end
-                    end
-                end
-            end
-        end
-        State.pin_id_counter = max_pin_id + 1
-    end
+    Config.restore_id_counters(config)
     
     -- Legacy autosaves (no flag) were only written on script reset, so treat them as clean
     local unclean_shutdown = config.clean_shutdown == false
