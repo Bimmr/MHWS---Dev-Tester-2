@@ -1347,6 +1347,16 @@ function HookStarter.initialize_hook(node)
             node.status = "Hook: " .. table.concat(status_parts, ", ")
             
             if override_value ~= nil then
+                -- Float returns travel in xmm0 as raw bits, so pack the IEEE-754 bits
+                -- explicitly. sdk.to_ptr(number) would give integer bits for e.g. "2".
+                if type(override_value) == "number" then
+                    local ret_name = node.return_type_full_name
+                    if ret_name == "System.Single" then
+                        return sdk.to_ptr((string.unpack("<I4", string.pack("<f", override_value))))
+                    elseif ret_name == "System.Double" then
+                        return sdk.to_ptr((string.unpack("<i8", string.pack("<d", override_value))))
+                    end
+                end
                 return sdk.to_ptr(override_value)
             else
                 return retval
