@@ -610,12 +610,6 @@ function Nodes.handle_link_created(start_pin, end_pin)
         end
         table.insert(from_pin_info.pin.connections, { node = to_node.id, pin = end_pin, link = link.id })
     end
-    
-    -- Handle special cases that need extra tracking
-    if to_pin_type == "param_input" then
-        local param_index = Nodes.get_param_index_from_pin(to_node, end_pin)
-        link.parameter_index = param_index
-    end
 end
 
 function Nodes.handle_link_destroyed(link_id)
