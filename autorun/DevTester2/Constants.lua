@@ -175,6 +175,7 @@ Constants.CHILD_NODE_RANDOM_Y_MAX = 150
 Constants.TYPE_CACHE_SIZE_LIMIT = 50
 Constants.COMBO_CACHE_SIZE_LIMIT = 100
 Constants.HOOK_CALL_QUEUE_MAX = 1000 -- Max recent hook calls kept for buffer nodes to consume
+Constants.AUTOSAVE_INTERVAL_SECONDS = 30 -- Periodic autosave (protects against game crashes)
 
 -- ========================================
 -- Timing

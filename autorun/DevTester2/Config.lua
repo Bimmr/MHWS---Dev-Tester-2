@@ -154,14 +154,21 @@ function Config.save_configuration(name, description)
     end
 end
 
-function Config.save_autosave()
+-- clean_shutdown: true when saved from re.on_script_reset, false for periodic saves.
+-- If the last save wasn't clean the game may have crashed, so hooks aren't auto-reinitialized
+-- on restore (prevents a crashing hook from crashing every launch).
+function Config.save_autosave(clean_shutdown)
     -- Build config data (simplified for autosave)
     local config = {
         nodes = Config.serialize_all_nodes(),
         links = Config.serialize_all_links(),
         node_id_counter = State.node_id_counter,
         link_id_counter = State.link_id_counter,
-        pin_id_counter = State.pin_id_counter
+        pin_id_counter = State.pin_id_counter,
+        current_config_name = State.current_config_name,
+        current_config_description = State.current_config_description,
+        is_modified = State.is_modified,
+        clean_shutdown = clean_shutdown and true or false
     }
     
     -- Save variables
@@ -493,6 +500,10 @@ function Config.load_autosave()
         State.pin_id_counter = max_pin_id + 1
     end
     
+    -- Legacy autosaves (no flag) were only written on script reset, so treat them as clean
+    local unclean_shutdown = config.clean_shutdown == false
+    local disabled_hooks = 0
+
     -- Deserialize nodes
     local node_map = {}
     for _, node_data in ipairs(config.nodes or {}) do
@@ -500,6 +511,11 @@ function Config.load_autosave()
         if node then
             Nodes.ensure_node_pin_ids(node)
             Nodes.validate_and_restore_starter_node(node)
+            if unclean_shutdown and node.category == Constants.NODE_CATEGORY_STARTER
+                and node.type == Constants.STARTER_TYPE_HOOK and node.is_initialized then
+                node.is_initialized = false
+                disabled_hooks = disabled_hooks + 1
+            end
             node_map[node_data.id] = node
             table.insert(State.all_nodes, node)
             State.node_map[node.id] = node
@@ -527,12 +543,25 @@ function Config.load_autosave()
     for var_name, var_value in pairs(variables) do
         State.variables[var_name] = {value = var_value, persistent = true}
     end
-    
-    State.mark_as_modified()
-    
-    -- Clear autosave file
-    json.dump_file("DevTester2/autosave.json", {})
-    
+
+    -- Restore which config was being edited
+    State.current_config_name = config.current_config_name
+    State.current_config_description = config.current_config_description or ""
+    if config.is_modified == false then
+        State.mark_as_saved()
+    else
+        State.mark_as_modified() -- Legacy autosaves have no flag
+    end
+
+    if disabled_hooks > 0 then
+        Utils.show_info(string.format(
+            "Restored autosave after an unclean shutdown. %d hook(s) were left disabled - re-initialize them manually.",
+            disabled_hooks))
+    end
+
+    -- The file is kept (not cleared) so a crash later in this session doesn't lose the graph;
+    -- it's rewritten periodically and on script reset.
+
     return true
 end
 

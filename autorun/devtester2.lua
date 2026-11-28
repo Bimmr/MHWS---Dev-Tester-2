@@ -48,6 +48,9 @@ local sdk = sdk
 -- Initialization flag
 local initialized = false
 
+-- Time of the last periodic autosave (os.clock seconds)
+local last_autosave_time = 0
+
 -- REFramework has no imgui.is_any_item_active, so while DevTester draws, imgui.input_text is
 -- wrapped to record whether any text field is being edited this frame. Used to keep
 -- Ctrl+C / Ctrl+V / Delete from acting on the graph while typing.
@@ -81,6 +84,13 @@ re.on_draw_ui(function()
         Config.load_data_config()
         Config.load_autosave()
         initialized = true
+        last_autosave_time = os.clock()
+    end
+
+    -- Periodic autosave so a game crash doesn't lose the graph
+    if os.clock() - last_autosave_time >= Constants.AUTOSAVE_INTERVAL_SECONDS then
+        last_autosave_time = os.clock()
+        Config.save_autosave(false)
     end
     if imgui.button("DevTester v2.0") then
         State.window_open = not State.window_open
@@ -146,8 +156,8 @@ end)
 
 -- Cleanup on script unload
 re.on_script_reset(function()
-    -- Autosave state
-    Config.save_autosave()
+    -- Autosave state (clean shutdown - hooks may auto-reinitialize on next load)
+    Config.save_autosave(true)
 
     -- Remove all hooks
     for _, node in ipairs(State.all_nodes) do
