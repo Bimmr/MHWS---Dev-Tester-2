@@ -64,6 +64,15 @@ local function tracked_input_text(...)
     return table.unpack(results, 1, results.n)
 end
 
+-- Forward declarations: the functions below are defined later in this file with
+-- `function name()`, which assigns to these locals instead of creating globals
+-- (REFramework scripts can share a Lua state, so globals could collide with other mods).
+local render_starter_menu_items, render_data_menu_items, render_operation_menu_items
+local render_control_menu_items, render_utility_menu_items, render_follower_menu_item
+local render_node_creation_menu, render_menu_bar, render_node_editor
+local render_save_menu, render_load_menu
+local handle_save, handle_load, handle_clear_nodes
+
 -- Main draw function
 re.on_draw_ui(function()
 
