@@ -48,6 +48,19 @@ local sdk = sdk
 -- Initialization flag
 local initialized = false
 
+-- REFramework has no imgui.is_any_item_active, so while DevTester draws, imgui.input_text is
+-- wrapped to record whether any text field is being edited this frame. Used to keep
+-- Ctrl+C / Ctrl+V / Delete from acting on the graph while typing.
+local original_input_text = imgui.input_text
+local text_input_active = false
+local function tracked_input_text(...)
+    local results = table.pack(original_input_text(...))
+    if imgui.is_item_active() then
+        text_input_active = true
+    end
+    return table.unpack(results, 1, results.n)
+end
+
 -- Initialize the mod
 local function initialize()
     if initialized then
@@ -86,6 +99,10 @@ re.on_draw_ui(function()
     
     imgui.push_id("DevTester2")
 
+    -- Track text field activity for this frame (restored below)
+    text_input_active = false
+    imgui.input_text = tracked_input_text
+
     -- Main window
     imgui.push_style_var(imgui.ImGuiStyleVar.Alpha, 0.75) -- Window transparency
     imgui.push_style_var(imgui.ImGuiStyleVar.WindowRounding, Constants.WINDOW_ROUNDING) -- Window rounded corners
@@ -122,6 +139,8 @@ re.on_draw_ui(function()
     
     imgui.pop_style_var(4)
     imgui.pop_id()
+
+    imgui.input_text = original_input_text
     
 end)
 
@@ -594,8 +613,13 @@ function render_node_editor()
         Nodes.handle_link_destroyed(link_id)
     end
     
+    -- Only handle editor shortcuts while the mouse is over the DevTester window and no text
+    -- field is being edited - otherwise typing Ctrl+V / Delete in a text field would also
+    -- paste nodes / delete links. (REFramework exposes no is_window_focused binding.)
+    local shortcuts_enabled = is_in_window and not text_input_active
+
     -- Handle delete key for selected links
-    if imgui.is_key_pressed(imgui.ImGuiKey.Delete) or imgui.is_key_down(imgui.ImGuiKey.Key_Delete) then
+    if shortcuts_enabled and imgui.is_key_pressed(imgui.ImGuiKey.Key_Delete) then
         local selected_links = imnodes.get_selected_links()
         for _, link_id in ipairs(selected_links) do
             local link = Nodes.get_link_by_id(link_id)
@@ -608,8 +632,8 @@ function render_node_editor()
     end
     
     -- Handle copy/paste keybinds
-    local ctrl_held = imgui.is_key_down(imgui.ImGuiKey.Key_LeftCtrl)
-    if ctrl_held then
+    local ctrl_held = imgui.is_key_down(imgui.ImGuiKey.Key_LeftCtrl) or imgui.is_key_down(imgui.ImGuiKey.Key_RightCtrl)
+    if shortcuts_enabled and ctrl_held then
         -- CTRL + C (Copy)
         if imgui.is_key_pressed(imgui.ImGuiKey.Key_C) then
             Nodes.copy_selected_nodes()
