@@ -788,7 +788,11 @@ function handle_clear_nodes()
         for k in pairs(State.nodes_positioned) do
             State.nodes_positioned[k] = nil
         end
+        -- Forget the previous config so the Save box doesn't prefill its name/description
         State.current_config_name = nil
+        State.current_config_description = ""
+        State.save_name_input = ""
+        State.save_description_input = ""
         State.mark_as_saved()
         Utils.show_info("All nodes cleared")
     end
