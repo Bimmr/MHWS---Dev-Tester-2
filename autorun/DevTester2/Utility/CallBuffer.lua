@@ -37,6 +37,10 @@ local imnodes = imnodes
 
 local CallBuffer = {}
 
+-- Which hook node each buffer last read from (weak keys so removed nodes are collected).
+-- Kept outside the node table so copy/paste and serialization don't pick it up.
+local hook_sources = setmetatable({}, { __mode = "k" })
+
 -- Initialize call buffer properties
 local function ensure_initialized(node)
     node.buffer_size = node.buffer_size or 25
@@ -81,6 +85,7 @@ local function clear_buffer(node)
     node.current_call_index = 1
     node.seen_addresses = {}
     node.last_processed_sequence = 0
+    hook_sources[node] = nil -- Resync to the hook's current call on next update
 end
 
 -- Clean up stale entries (replace with nil if not updated in last 1 second)
@@ -402,7 +407,17 @@ function CallBuffer.execute(node)
                 end
             end
             
-            -- Process all unprocessed calls in the queue
+            -- Resync when connected to a different hook, after a clear, or when the hook
+            -- was re-initialized (its sequence restarted). Skips stale backlog.
+            local hook_sequence = parent_node.hook_call_sequence or 0
+            if hook_sources[node] ~= parent_node or hook_sequence < node.last_processed_sequence then
+                hook_sources[node] = parent_node
+                node.last_processed_sequence = hook_sequence
+            end
+
+            -- Process all unprocessed calls in the queue.
+            -- The queue is shared by every buffer on this hook, so it's read-only here;
+            -- HookStarter bounds its size.
             for _, call_data in ipairs(hook_queue) do
                 if call_data.sequence > node.last_processed_sequence then
                     -- Get the value from the correct pin
@@ -427,15 +442,6 @@ function CallBuffer.execute(node)
                     node.last_processed_sequence = call_data.sequence
                 end
             end
-            
-            -- Clean up processed calls from queue (keep only unprocessed)
-            local new_queue = {}
-            for _, call_data in ipairs(hook_queue) do
-                if call_data.sequence > node.last_processed_sequence then
-                    table.insert(new_queue, call_data)
-                end
-            end
-            parent_node.hook_call_queue = new_queue
         else
            -- For non-hook sources, add normally
            add_to_buffer(node, input_value)

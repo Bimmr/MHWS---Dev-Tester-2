@@ -1210,7 +1210,18 @@ function HookStarter.initialize_hook(node)
             
             -- Queue this call for buffer nodes to consume
             table.insert(node.hook_call_queue, call_data)
-            
+
+            -- Bound the queue: buffer nodes read it without removing entries, and a hook
+            -- with no buffer attached is never drained. Trim in bulk so it stays cheap.
+            local queue_max = Constants.HOOK_CALL_QUEUE_MAX
+            if #node.hook_call_queue > queue_max * 2 then
+                local trimmed = {}
+                for i = #node.hook_call_queue - queue_max + 1, #node.hook_call_queue do
+                    trimmed[#trimmed + 1] = node.hook_call_queue[i]
+                end
+                node.hook_call_queue = trimmed
+            end
+
             -- Also update current node state with latest values (for UI display)
             node.last_hook_time = call_timestamp
             node.ending_value = call_data.ending_value
