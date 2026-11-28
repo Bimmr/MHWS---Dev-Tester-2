@@ -1066,7 +1066,7 @@ function HookStarter.render(node)
     if imgui.button("- Remove Node") then
         if node.is_initialized and node.hook_id then
             -- Hook will be automatically disabled since node no longer exists in State.node_map
-            -- The hook functions check State.node_map[node.id] and return default behavior if node is removed
+            -- The hook functions check State.node_map[node.id] == node and return default behavior if node is removed
         end
         Nodes.remove_node(node)
     end
@@ -1128,8 +1128,9 @@ function HookStarter.initialize_hook(node)
     success, result = pcall(function()
         return sdk.hook(method, function(args)
 
-             -- Check if node still exists - if removed, call original method
-            if not State.node_map[node.id] then
+            -- Check this exact node is still live - if removed (or replaced by a new node
+            -- reusing the same ID after Clear/Load), behave as if unhooked
+            if State.node_map[node.id] ~= node then
                 return sdk.PreHookResult.CALL_ORIGINAL
             end
 
@@ -1233,8 +1234,8 @@ function HookStarter.initialize_hook(node)
             -- Return the selected pre-hook result
             return sdk.PreHookResult[node.pre_hook_result]
         end, function(retval)
-            -- Check if node still exists - if removed, don't override return value
-            if not State.node_map[node.id] then
+            -- Check this exact node is still live - if not, don't override return value
+            if State.node_map[node.id] ~= node then
                 return retval  -- Return original value unchanged
             end
             
