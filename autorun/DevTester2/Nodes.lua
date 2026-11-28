@@ -1389,9 +1389,11 @@ function Nodes.add_context_menu_seperator(node)
 end
 
 function Nodes.render_context_menu(node)
-    
-    -- Have to use selected nodes since imnodes.is_node_hovered() doesn't accept a node ID
-    if imnodes.get_selected_nodes()[1] == node.id and imgui.is_mouse_clicked(1) and (node._frame_context_options and #node._frame_context_options > 0) then
+
+    -- Open the menu for the node under the mouse (not whichever node happens to be selected).
+    -- imnodes.is_node_hovered() can only be queried after end_node_editor, so the hovered ID is
+    -- recorded there each frame (State.hovered_node_id) and read here on the next frame.
+    if State.hovered_node_id == node.id and imgui.is_mouse_clicked(1) and (node._frame_context_options and #node._frame_context_options > 0) then
         imgui.open_popup("NodeContextMenu_" .. node.id)
     end
 

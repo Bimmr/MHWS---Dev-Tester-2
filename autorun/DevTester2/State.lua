@@ -50,6 +50,9 @@ State.hybrid_combo_text = {}
 -- Track which nodes have been positioned in the node editor (UI)
 State.nodes_positioned = {}
 
+-- Node under the mouse as of the last end_node_editor (nil if none)
+State.hovered_node_id = nil
+
 -- Clipboard for copy/paste operations
 State.clipboard = {
     nodes = {},

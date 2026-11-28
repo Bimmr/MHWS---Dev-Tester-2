@@ -572,7 +572,11 @@ function render_node_editor()
     imnodes.minimap(Constants.MINIMAP_SIZE, Constants.MINIMAP_POSITION) -- Size and position
     
     imnodes.end_node_editor()
-        
+
+    -- Hover queries are only valid after end_node_editor; returns (bool, id)
+    local node_hovered, hovered_node_id = imnodes.is_node_hovered()
+    State.hovered_node_id = node_hovered and hovered_node_id or nil
+
     local window_pos = imgui.get_window_pos()
     local window_size = imgui.get_window_size()
     local mouse_pos = imgui.get_mouse()
@@ -584,7 +588,7 @@ function render_node_editor()
     end
 
     -- Handle context menu for node creation
-    if is_in_window and imgui.is_mouse_clicked(1) and not imnodes.is_node_hovered() and not imnodes.is_link_hovered() then -- For some reason is_editor_hovered doesn't seem to work correctly
+    if is_in_window and imgui.is_mouse_clicked(1) and not node_hovered and not imnodes.is_link_hovered() then -- For some reason is_editor_hovered doesn't seem to work correctly
         imgui.open_popup("node_context_menu")
     end
 
