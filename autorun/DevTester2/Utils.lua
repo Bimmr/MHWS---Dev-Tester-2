@@ -1204,35 +1204,31 @@ end
 -- Generate new IDs for a node and build ID mapping
 function Utils.generate_new_node_ids(node, id_map)
     local old_node_id = node.id
-    local new_node_id = State.node_id_counter
-    State.node_id_counter = State.node_id_counter + 1
-    
+    local new_node_id = State.next_node_id()
+
     -- Map old to new node ID
     id_map.nodes[old_node_id] = new_node_id
     node.id = new_node_id
-    
-    -- Generate new pin IDs
+
+    -- Generate new pin IDs (pins use their own ID counter, separate from nodes)
     if node.input_pin_id then
-        local new_input_pin = State.node_id_counter
-        State.node_id_counter = State.node_id_counter + 1
+        local new_input_pin = State.next_pin_id()
         id_map.pins[node.input_pin_id] = new_input_pin
         node.input_pin_id = new_input_pin
     end
-    
+
     if node.output_pin_id then
-        local new_output_pin = State.node_id_counter
-        State.node_id_counter = State.node_id_counter + 1
+        local new_output_pin = State.next_pin_id()
         id_map.pins[node.output_pin_id] = new_output_pin
         node.output_pin_id = new_output_pin
     end
-    
+
     -- Handle pins.inputs and pins.outputs (standard pin structure)
     if node.pins then
         if node.pins.inputs then
             for _, pin in ipairs(node.pins.inputs) do
                 local old_pin_id = pin.id
-                local new_pin_id = State.node_id_counter
-                State.node_id_counter = State.node_id_counter + 1
+                local new_pin_id = State.next_pin_id()
                 id_map.pins[old_pin_id] = new_pin_id
                 pin.id = new_pin_id
                 
@@ -1244,11 +1240,10 @@ function Utils.generate_new_node_ids(node, id_map)
         if node.pins.outputs then
             for _, pin in ipairs(node.pins.outputs) do
                 local old_pin_id = pin.id
-                local new_pin_id = State.node_id_counter
-                State.node_id_counter = State.node_id_counter + 1
+                local new_pin_id = State.next_pin_id()
                 id_map.pins[old_pin_id] = new_pin_id
                 pin.id = new_pin_id
-                
+
                 -- Clear connections data (will be remapped from links)
                 pin.connections = {}
             end
@@ -1262,8 +1257,7 @@ end
 -- Handles both internal links (both nodes in map) and external links (only target in map)
 function Utils.remap_link_ids(link, id_map)
     -- Generate new link ID
-    link.id = State.node_id_counter
-    State.node_id_counter = State.node_id_counter + 1
+    link.id = State.next_link_id()
     
     -- Remap node and pin IDs if they exist in mapping
     -- If not in mapping (external node), preserve original ID
